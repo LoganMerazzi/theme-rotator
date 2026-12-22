@@ -4,12 +4,16 @@
   "name": "Theme Rotator",
   "version": "1.0.0",
   "author": "logan",
-  "description": "Próximo tema e fixar temas baixados pelo theme-rotator",
-  "kinds": ["bar-widget"],
-  "entryPoints": { "barWidget": "BarWidget.qml" },
+  "description": "Next theme and pin downloaded themes from theme-rotator",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "BarWidget.qml"
+  },
   "barWidget": {
     "displayName": "Theme Rotator",
-    "description": "Próximo tema e fixar temas baixados pelo theme-rotator",
+    "description": "Next theme and pin downloaded themes from theme-rotator",
     "category": "Tools",
     "allowMultiple": false,
     "defaultSection": "right"

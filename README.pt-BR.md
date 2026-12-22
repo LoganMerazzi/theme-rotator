@@ -35,7 +35,6 @@ A pasta `plugin/` é um plugin do shell do Omarchy (`logan.theme-rotator`), liga
   a próxima troca e os botões **Próximo**, **Baixar novo** e **Fixar/Desafixar**.
 - **Clique direito**: troca de tema na hora.
 - Acompanha trocas feitas por qualquer caminho (timer, boot, seletor de temas, notificação).
-- Segue o idioma do Omarchy (português e inglês incluídos).
 
 ## Como funciona
 
@@ -45,7 +44,7 @@ A pasta `plugin/` é um plugin do shell do Omarchy (`logan.theme-rotator`), liga
 - **Filtros de paleta** (`[filters]`): lidos do `colors.toml` de cada tema: modo, luminosidade
   máxima do texto (evita branco forte), do fundo e paleta quente.
 - **Temporários**: um tema baixado é removido quando o próximo tema entra, a menos que
-  você o fixe (`pin`, ou o botão "Manter fixo" da notificação). Temas que você instalou
+  você o fixe (`pin`, ou o botão "Manter fixo" da notificação, "Keep" em inglês). Temas que você instalou
   por conta própria nunca são removidos.
 - **Reuso**: um tema só fica de fora enquanto está entre os últimos `avoid_recent`.
   Um tema baixado e removido pode ser baixado de novo; um fixado entra no rodízio local.
@@ -56,6 +55,16 @@ A pasta `plugin/` é um plugin do shell do Omarchy (`logan.theme-rotator`), liga
 comentada: intervalo, troca no boot, chance de download, filtros do site
 (`[online]`) e filtros de paleta (`[filters]`). Depois de mudar `interval`, rode
 `theme-rotator enable`.
+
+## Idioma
+
+Tudo (mensagens do comando, notificações, comentários do config padrão e o widget da
+barra) existe em inglês e em português do Brasil. O comando escolhe, nesta ordem: a
+variável de ambiente `THEME_ROTATOR_LANG`, `language` no config, o idioma do Omarchy
+(Setup > Region > Language) e, por fim, `LANG`. O widget segue o idioma do Omarchy.
+
+Para usar o comando em português com o Omarchy em inglês, ponha `language = "pt-BR"`
+no config.
 
 ## Desinstalar
 

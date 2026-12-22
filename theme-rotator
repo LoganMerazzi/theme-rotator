@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
-"""theme-rotator: troca o tema do Omarchy de tempos em tempos ou a cada boot.
+"""theme-rotator: rotates the Omarchy theme on a timer or at every boot.
 
-Usa temas já instalados e/ou baixa temas de https://themes.omarchy.org/
-filtrados por modo, matiz, cor e regras da paleta (colors.toml).
-Temas baixados são removidos na troca seguinte, a menos que sejam fixados.
+Uses installed themes and/or downloads themes from https://themes.omarchy.org/
+filtered by mode, hue, color and palette rules (colors.toml).
+Downloaded themes are removed at the next switch unless they are pinned.
+
+Messages follow Omarchy's language (English and Portuguese), or `language`
+in the config, or the THEME_ROTATOR_LANG environment variable.
 """
 
 import argparse
@@ -35,9 +38,64 @@ SYSTEMD_DIR = HOME / ".config/systemd/user"
 SITE = "https://themes.omarchy.org"
 UA = f"{APP}/1.0"
 
-DEFAULT_CONFIG = """\
+DEFAULT_CONFIG = {
+    "en": """\
+# theme-rotator configuration
+# After changing "interval", run: theme-rotator enable
+
+# Interface language: "auto" (follows Omarchy), "en" or "pt-BR".
+language = "auto"
+
+# Time between switches: "45m", "3h", "1d". "0" turns timed switching off.
+interval = "3h"
+
+# Switch theme at every boot/login.
+on_boot = true
+
+# Chance (0-100) of downloading a new theme from the official site instead of using an installed one.
+# 0 = installed themes only, 100 = always download.
+download_chance = 50
+
+# Don't repeat any of the last N themes (themes can come back after that).
+avoid_recent = 5
+
+# Show a notification (with a "Keep" button for downloaded themes).
+notify = true
+
+[local]
+# Installed themes in the rotation: ["all"] or a list of slugs.
+pool = ["all"]
+# Themes that should never be picked.
+exclude = []
+# Apply the [filters] palette rules to installed themes too.
+apply_filters = true
+
+[online]
+# The site's own filters (themes.omarchy.org)
+mode = "dark"                       # "dark", "light" or "" (any)
+hues = ["orange", "yellow", "red"]  # blue gray green orange pink purple red teal yellow; [] = any
+color = ""                          # nearby hex color, e.g. "#f2b52a"; "current" = the current theme's accent
+query = ""                          # text search
+sort = "stars"                      # "new", "stars" or "name"
+max_pages = 4                       # pages (48 themes each) to draw candidates from
+
+[filters]
+# Rules applied to each theme's colors.toml (online and, with apply_filters, installed).
+# Comment a line out to disable that rule.
+mode = "dark"
+# Maximum text lightness (HSL 0-100). 100 = pure white. ~92 avoids harsh white.
+max_foreground_lightness = 92
+# Maximum background lightness (HSL 0-100).
+max_background_lightness = 25
+# Warm palette: red/orange/yellow accent and cream-leaning text.
+warm = true
+""",
+    "pt": """\
 # theme-rotator — configuração
 # Depois de mudar "interval", rode: theme-rotator enable
+
+# Idioma da interface: "auto" (segue o Omarchy), "en" ou "pt-BR".
+language = "auto"
 
 # Intervalo entre trocas: "45m", "3h", "1d". "0" desliga a troca por tempo.
 interval = "3h"
@@ -82,7 +140,187 @@ max_foreground_lightness = 92
 max_background_lightness = 25
 # Paleta quente: cor de destaque em tons vermelho/laranja/amarelo e texto puxando para o creme.
 warm = true
-"""
+""",
+}
+
+MESSAGES = {
+    "en": {
+        "bad_interval": "invalid interval: {value!r} (use e.g. 45m, 3h, 1d)",
+        "no_colors": "no colors.toml",
+        "mode": "{mode} mode",
+        "fg_too_light": "text too light ({value})",
+        "bg_too_light": "background too light ({value})",
+        "accent_not_warm": "accent is not warm",
+        "fg_cold": "cool text",
+        "list_failed": "could not list {url}: {err}",
+        "open_failed": "could not open {slug}: {err}",
+        "exists_unmanaged": "{path} already exists and was not downloaded by theme-rotator; using it unmanaged",
+        "clone_failed": "git clone failed: {err}",
+        "removed": "removed downloaded theme: {name}",
+        "keep": "Keep",
+        "set_failed": "omarchy theme set {name} failed: {err}",
+        "no_local": "no installed theme matches the filters",
+        "notif_switched": "Theme switched",
+        "notif_downloaded": "Theme downloaded",
+        "notif_pinned": "Theme pinned",
+        "no_online": "no online theme found with these filters",
+        "not_ours": "{name} was not downloaded by theme-rotator (themes you installed are already permanent)",
+        "pinned": "{name} pinned: it will not be removed",
+        "unpinned_current": "{name} unpinned: it will be removed when the theme changes",
+        "unpinned_removed": "{name} unpinned and removed",
+        "origin_pinned": "downloaded, pinned",
+        "origin_temporary": "downloaded (removed at the next switch)",
+        "origin_installed": "installed",
+        "st_current": "Current theme: {name} [{origin}]",
+        "st_interval": "Interval:      {interval} (timer: {timer})",
+        "st_interval_off": "Interval:      off",
+        "inactive": "inactive",
+        "st_next": "Next switch:   in ~{left}",
+        "st_boot": "At boot:       {value}",
+        "yes": "yes",
+        "no": "no",
+        "st_download": "Download:      {value}% chance",
+        "st_last": "Last switch:   {when}",
+        "st_history": "History:       {value}",
+        "date_fmt": "%m/%d %H:%M",
+        "list_empty": "No downloaded themes yet.",
+        "fl_pinned": "pinned",
+        "fl_temporary": "temporary",
+        "fl_installed": "installed",
+        "fl_removed": "removed (can come back)",
+        "fl_current": "CURRENT",
+        "searching": "Searching {site} ([online] and [filters] rules)…",
+        "approved": "{count} approved.",
+        "unit_desc": "Switch the Omarchy theme",
+        "timer_desc": "Switch the Omarchy theme every {interval}",
+        "timer_on": "Timer on: switching every {interval}.",
+        "timer_off_zero": "interval = 0: timer off.",
+        "boot_switch": "Switch at boot: {value} (on_boot in the config).",
+        "on": "on",
+        "off": "off",
+        "disabled": "Timer off. (To stop switching at boot, set on_boot = false.)",
+        "busy": "another run is in progress",
+        "h_desc": "Automatic Omarchy theme rotation",
+        "h_next": "switch now",
+        "h_local": "installed themes only",
+        "h_online": "always download from the site",
+        "h_pin": "keep a downloaded theme (default: the current one)",
+        "h_unpin": "make it temporary again",
+        "h_status": "show state",
+        "h_list": "downloaded themes (pinned and temporary)",
+        "h_search": "show online themes that pass the filters, without installing",
+        "h_set": "apply a specific theme (or --repo URL to download one)",
+        "h_enable": "(re)create the timer from interval",
+        "h_disable": "turn the timer off",
+        "h_config": "print the config path",
+        "set_needs": "set needs a name or --repo",
+    },
+    "pt": {
+        "bad_interval": "interval inválido: {value!r} (use ex. 45m, 3h, 1d)",
+        "no_colors": "sem colors.toml",
+        "mode": "modo {mode}",
+        "fg_too_light": "texto claro demais ({value})",
+        "bg_too_light": "fundo claro demais ({value})",
+        "accent_not_warm": "destaque não é quente",
+        "fg_cold": "texto frio",
+        "list_failed": "falha ao listar {url}: {err}",
+        "open_failed": "falha ao abrir {slug}: {err}",
+        "exists_unmanaged": "{path} já existe e não foi baixado pelo theme-rotator; usando sem gerenciar",
+        "clone_failed": "git clone falhou: {err}",
+        "removed": "removido tema baixado: {name}",
+        "keep": "Manter fixo",
+        "set_failed": "omarchy theme set {name} falhou: {err}",
+        "no_local": "nenhum tema instalado atende aos filtros",
+        "notif_switched": "Tema trocado",
+        "notif_downloaded": "Tema baixado",
+        "notif_pinned": "Tema fixado",
+        "no_online": "nenhum tema online encontrado com esses filtros",
+        "not_ours": "{name} não foi baixado pelo theme-rotator (temas instalados por você já são permanentes)",
+        "pinned": "{name} fixado: não será removido",
+        "unpinned_current": "{name} desafixado: será removido quando o tema trocar",
+        "unpinned_removed": "{name} desafixado e removido",
+        "origin_pinned": "baixado, fixado",
+        "origin_temporary": "baixado (será removido na próxima troca)",
+        "origin_installed": "instalado",
+        "st_current": "Tema atual:   {name} [{origin}]",
+        "st_interval": "Intervalo:    {interval} (timer: {timer})",
+        "st_interval_off": "Intervalo:    desligado",
+        "inactive": "inativo",
+        "st_next": "Próxima:      daqui a ~{left}",
+        "st_boot": "No boot:      {value}",
+        "yes": "sim",
+        "no": "não",
+        "st_download": "Download:     {value}% de chance",
+        "st_last": "Última troca: {when}",
+        "st_history": "Histórico:    {value}",
+        "date_fmt": "%d/%m %H:%M",
+        "list_empty": "Nenhum tema baixado ainda.",
+        "fl_pinned": "fixado",
+        "fl_temporary": "temporário",
+        "fl_installed": "instalado",
+        "fl_removed": "removido (pode voltar)",
+        "fl_current": "ATUAL",
+        "searching": "Procurando em {site} (filtros de [online] e [filters])…",
+        "approved": "{count} aprovado(s).",
+        "unit_desc": "Troca o tema do Omarchy",
+        "timer_desc": "Troca o tema do Omarchy a cada {interval}",
+        "timer_on": "Timer ativo: troca a cada {interval}.",
+        "timer_off_zero": "interval = 0: timer desligado.",
+        "boot_switch": "Troca no boot: {value} (on_boot no config).",
+        "on": "ligada",
+        "off": "desligada",
+        "disabled": "Timer desligado. (Para não trocar no boot, ponha on_boot = false.)",
+        "busy": "outra execução em andamento",
+        "h_desc": "Rodízio automático de temas do Omarchy",
+        "h_next": "troca agora",
+        "h_local": "só temas instalados",
+        "h_online": "sempre baixar do site",
+        "h_pin": "mantém um tema baixado (padrão: o atual)",
+        "h_unpin": "volta a ser temporário",
+        "h_status": "mostra estado",
+        "h_list": "temas baixados (fixos e temporários)",
+        "h_search": "mostra temas online que passam nos filtros, sem instalar",
+        "h_set": "aplica um tema específico (ou --repo URL para baixar)",
+        "h_enable": "(re)cria o timer a partir de interval",
+        "h_disable": "desliga o timer",
+        "h_config": "mostra o caminho do config",
+        "set_needs": "set precisa de um nome ou --repo",
+    },
+}
+
+LANG = "en"
+
+
+def lang_key(code):
+    code = str(code or "").strip().lower()
+    return "pt" if code.startswith("pt") else "en" if code.startswith("en") else ""
+
+
+def detect_language():
+    """THEME_ROTATOR_LANG > config `language` > Omarchy's language > LANG."""
+    env = lang_key(os.environ.get("THEME_ROTATOR_LANG"))
+    if env:
+        return env
+    try:
+        with open(CONFIG_PATH, "rb") as f:
+            conf = lang_key(tomllib.load(f).get("language"))
+        if conf:
+            return conf
+    except (OSError, tomllib.TOMLDecodeError):
+        pass
+    try:
+        omarchy_lang = lang_key((HOME / ".config/omarchy/language").read_text())
+        if omarchy_lang:
+            return omarchy_lang
+    except OSError:
+        pass
+    return lang_key(os.environ.get("LANG")) or "en"
+
+
+def t(key, **kw):
+    msg = MESSAGES[LANG].get(key) or MESSAGES["en"][key]
+    return msg.format(**kw) if kw else msg
+
 
 
 # ---------------------------------------------------------------- utilities
@@ -94,7 +332,7 @@ def log(msg):
 def load_config():
     if not CONFIG_PATH.exists():
         CONFIG_DIR.mkdir(parents=True, exist_ok=True)
-        CONFIG_PATH.write_text(DEFAULT_CONFIG)
+        CONFIG_PATH.write_text(DEFAULT_CONFIG[LANG])
     with open(CONFIG_PATH, "rb") as f:
         cfg = tomllib.load(f)
     cfg.setdefault("local", {})
@@ -143,13 +381,13 @@ def parse_interval(s):
         return 0
     m = re.fullmatch(r"(\d+)\s*([smhd]?)", s)
     if not m:
-        raise SystemExit(f"interval inválido: {s!r} (use ex. 45m, 3h, 1d)")
+        raise SystemExit(t("bad_interval", value=s))
     n, unit = int(m.group(1)), m.group(2) or "m"
     return n * {"s": 1, "m": 60, "h": 3600, "d": 86400}[unit]
 
 
 def theme_name_from_repo(url):
-    """Mesmo nome que `omarchy theme install` daria ao repositório."""
+    """The same name `omarchy theme install` would give the repository."""
     base = url.rstrip("/").rsplit("/", 1)[-1]
     if base.endswith(".git"):
         base = base[:-4]
@@ -179,10 +417,10 @@ def hls(h):
 
 
 def palette_reasons(colors, rules):
-    """Retorna lista de motivos de reprovação (vazia = aprovado)."""
+    """Return the reasons a palette fails the rules (empty = passes)."""
     bad = []
     if not colors:
-        return ["sem colors.toml"]
+        return [t("no_colors")]
     bg, fg, accent = colors.get("background"), colors.get("foreground"), colors.get("accent")
     bg_l = hls(bg)[1] if bg and hls(bg) else None
     fg_l = hls(fg)[1] if fg and hls(fg) else None
@@ -191,20 +429,20 @@ def palette_reasons(colors, rules):
     if mode:
         theme_mode = colors.get("mode") or ("dark" if bg_l is not None and bg_l < 50 else "light")
         if theme_mode != mode:
-            bad.append(f"modo {theme_mode}")
+            bad.append(t("mode", mode=theme_mode))
     if "max_foreground_lightness" in rules and fg_l is not None and fg_l > rules["max_foreground_lightness"]:
-        bad.append(f"texto claro demais ({fg_l:.0f})")
+        bad.append(t("fg_too_light", value=f"{fg_l:.0f}"))
     if "max_background_lightness" in rules and bg_l is not None and bg_l > rules["max_background_lightness"]:
-        bad.append(f"fundo claro demais ({bg_l:.0f})")
+        bad.append(t("bg_too_light", value=f"{bg_l:.0f}"))
     if rules.get("warm"):
         a = hls(accent) if accent else None
         f = hex_rgb(fg) if fg else None
         warm_accent = a is not None and a[2] > 15 and (a[0] <= 75 or a[0] >= 330)
         warm_fg = f is not None and f[0] >= f[2]
         if not warm_accent:
-            bad.append("destaque não é quente")
+            bad.append(t("accent_not_warm"))
         if not warm_fg:
-            bad.append("texto frio")
+            bad.append(t("fg_cold"))
     return bad
 
 
@@ -241,7 +479,7 @@ def local_candidates(cfg, st):
         names = [n for n in names if n in pool]
     exclude = set(lc.get("exclude", []))
     names = [n for n in names if n not in exclude]
-    # Temas baixados e não fixados que ainda existam (ex.: o atual) não entram como "locais".
+    # Downloaded, unpinned themes still on disk (e.g. the current one) are not "installed" candidates.
     names = [n for n in names if not (n in st["downloaded"] and not st["downloaded"][n].get("pinned"))]
     if lc.get("apply_filters", True) and cfg["filters"]:
         ok = []
@@ -300,7 +538,7 @@ def remote_colors(repo):
 
 
 def online_candidates(cfg, st, limit=1, verbose=False, max_checks=25):
-    """Gera (nome, repo) aprovados nos filtros, em ordem aleatória."""
+    """Return (name, repo) pairs that pass the filters, in random order."""
     oc = cfg["online"]
     recent = set(st["history"][-int(cfg.get("avoid_recent", 5)):])
     cur = current_theme()
@@ -319,7 +557,7 @@ def online_candidates(cfg, st, limit=1, verbose=False, max_checks=25):
         try:
             slugs = list_site_slugs(url)
         except Exception as e:
-            log(f"falha ao listar {url}: {e}")
+            log(t("list_failed", url=url, err=e))
             continue
         random.shuffle(slugs)
         for slug in slugs:
@@ -329,12 +567,12 @@ def online_candidates(cfg, st, limit=1, verbose=False, max_checks=25):
             try:
                 repo = theme_repo(slug)
             except Exception as e:
-                log(f"falha ao abrir {slug}: {e}")
+                log(t("open_failed", slug=slug, err=e))
                 continue
             name = theme_name_from_repo(repo) if repo else None
             if not name or name in recent or name == cur:
                 continue
-            # Um tema instalado por você (não pelo rotator) não é baixado de novo.
+            # A theme you installed yourself (not via theme-rotator) is never re-downloaded.
             if name in installed and name not in st["downloaded"]:
                 continue
             checks += 1
@@ -355,13 +593,13 @@ def download_theme(name, repo, st):
         if entry:
             entry["installed"] = True
             return True
-        log(f"{path} já existe e não foi baixado pelo {APP}; usando sem gerenciar")
+        log(t("exists_unmanaged", path=path))
         return True
     THEMES_DIR.mkdir(parents=True, exist_ok=True)
     r = subprocess.run(["git", "clone", "--depth", "1", "--quiet", "--", repo, str(path)],
                        capture_output=True, text=True, timeout=180)
     if r.returncode != 0:
-        log(f"git clone falhou: {r.stderr.strip()}")
+        log(t("clone_failed", err=r.stderr.strip()))
         shutil.rmtree(path, ignore_errors=True)
         return False
     now = int(time.time())
@@ -379,7 +617,7 @@ def remove_downloaded(name, st):
     path = THEMES_DIR / name
     if path.is_dir() and path.parent == THEMES_DIR and not path.is_symlink():
         shutil.rmtree(path)
-        log(f"removido tema baixado: {name}")
+        log(t("removed", name=name))
     entry["installed"] = False
 
 
@@ -390,7 +628,7 @@ def notify(cfg, title, body, pin_name=None):
         return
     cmd = ["omarchy-notification-send", "--app-name", APP, "-g", "󰸌", title, body]
     if pin_name:
-        cmd += ["--action", "Manter fixo", sys.argv[0] if os.path.isabs(sys.argv[0]) else shutil.which(APP) or APP,
+        cmd += ["--action", t("keep"), sys.argv[0] if os.path.isabs(sys.argv[0]) else shutil.which(APP) or APP,
                 "pin", pin_name, "--from-notification"]
     subprocess.run(cmd, capture_output=True)
 
@@ -398,7 +636,7 @@ def notify(cfg, title, body, pin_name=None):
 def apply_theme(name, cfg, st, prev):
     r = omarchy("theme", "set", name, check=False)
     if r.returncode != 0:
-        log(f"omarchy theme set {name} falhou: {r.stderr.strip() or r.stdout.strip()}")
+        log(t("set_failed", name=name, err=r.stderr.strip() or r.stdout.strip()))
         return False
     st["history"] = (st["history"] + [name])[-50:]
     st["last_change"] = int(time.time())
@@ -425,12 +663,12 @@ def cmd_next(args, cfg, st):
             cands = local_candidates(cfg, st)
             fresh = [c for c in cands if c not in recent] or [c for c in cands if c != prev]
             if not fresh:
-                log("nenhum tema instalado atende aos filtros")
+                log(t("no_local"))
                 continue
             name = random.choice(fresh)
             if apply_theme(name, cfg, st, prev):
                 save_state(st)
-                notify(cfg, "Tema trocado", name)
+                notify(cfg, t("notif_switched"), name)
                 print(name)
                 return 0
         else:
@@ -441,12 +679,12 @@ def cmd_next(args, cfg, st):
                 if apply_theme(name, cfg, st, prev):
                     save_state(st)
                     pinned = st["downloaded"].get(name, {}).get("pinned")
-                    notify(cfg, "Tema baixado", f"{name}\n{repo}", None if pinned or name not in st["downloaded"] else name)
+                    notify(cfg, t("notif_downloaded"), f"{name}\n{repo}", None if pinned or name not in st["downloaded"] else name)
                     print(name)
                     return 0
                 remove_downloaded(name, st)
                 save_state(st)
-            log("nenhum tema online encontrado com esses filtros")
+            log(t("no_online"))
     return 1
 
 
@@ -454,19 +692,19 @@ def cmd_pin(args, cfg, st, pinned=True):
     name = args.name or current_theme()
     entry = st["downloaded"].get(name)
     if not entry:
-        print(f"{name} não foi baixado pelo {APP} (temas instalados por você já são permanentes)")
+        print(t("not_ours", name=name))
         return 1
     entry["pinned"] = pinned
     save_state(st)
     if pinned:
-        msg = f"{name} fixado: não será removido"
+        msg = t("pinned", name=name)
     elif name == current_theme():
-        msg = f"{name} desafixado: será removido quando o tema trocar"
+        msg = t("unpinned_current", name=name)
     else:
-        msg = f"{name} desafixado e removido"
+        msg = t("unpinned_removed", name=name)
     print(msg, flush=True)
     if pinned and args.from_notification:
-        notify(cfg, "Tema fixado", name)
+        notify(cfg, t("notif_pinned"), name)
     if not pinned and entry.get("installed") and name != current_theme():
         remove_downloaded(name, st)
         save_state(st)
@@ -494,25 +732,25 @@ def cmd_status(args, cfg, st):
             "last_change": st.get("last_change", 0),
         }, ensure_ascii=False))
         return 0
-    origin = "baixado, fixado" if e and e.get("pinned") else "baixado (será removido na próxima troca)" if e else "instalado"
-    print(f"Tema atual:   {cur} [{origin}]")
+    origin = t("origin_pinned") if e and e.get("pinned") else t("origin_temporary") if e else t("origin_installed")
+    print(t("st_current", name=cur, origin=origin))
     iv = parse_interval(cfg.get("interval", "0"))
     timer = subprocess.run(["systemctl", "--user", "is-active", f"{APP}.timer"], capture_output=True, text=True).stdout.strip()
-    print(f"Intervalo:    {cfg.get('interval')} (timer: {timer or 'inativo'})" if iv else "Intervalo:    desligado")
+    print(t("st_interval", interval=cfg.get("interval"), timer=timer or t("inactive")) if iv else t("st_interval_off"))
     nxt = subprocess.run(["systemctl", "--user", "show", f"{APP}.timer", "-p", "NextElapseUSecMonotonic", "--value"],
                          capture_output=True, text=True).stdout.strip()
     if timer == "active" and nxt:
-        print(f"Próxima:      daqui a ~{fmt_left(nxt)}")
-    print(f"No boot:      {'sim' if cfg.get('on_boot') else 'não'}")
-    print(f"Download:     {cfg.get('download_chance', 50)}% de chance")
+        print(t("st_next", left=fmt_left(nxt)))
+    print(t("st_boot", value=t("yes") if cfg.get("on_boot") else t("no")))
+    print(t("st_download", value=cfg.get("download_chance", 50)))
     if st.get("last_change"):
-        print(f"Última troca: {time.strftime('%d/%m %H:%M', time.localtime(st['last_change']))}")
-    print(f"Histórico:    {' → '.join(st['history'][-6:]) or '-'}")
+        print(t("st_last", when=time.strftime(t("date_fmt"), time.localtime(st["last_change"]))))
+    print(t("st_history", value=" → ".join(st["history"][-6:]) or "-"))
     return 0
 
 
 def fmt_left(mono):
-    """Converte NextElapseUSecMonotonic ('2h 3min 1s' ou usec) em tempo restante."""
+    """Turn NextElapseUSecMonotonic ('2h 3min 1s' or usec) into the time left."""
     try:
         target = int(mono) / 1e6
     except ValueError:
@@ -526,22 +764,22 @@ def fmt_left(mono):
 def cmd_list(args, cfg, st):
     cur = current_theme()
     if not st["downloaded"]:
-        print("Nenhum tema baixado ainda.")
+        print(t("list_empty"))
         return 0
     for name, e in sorted(st["downloaded"].items()):
         flags = []
-        flags.append("fixado" if e.get("pinned") else "temporário")
-        flags.append("instalado" if e.get("installed") else "removido (pode voltar)")
+        flags.append(t("fl_pinned") if e.get("pinned") else t("fl_temporary"))
+        flags.append(t("fl_installed") if e.get("installed") else t("fl_removed"))
         if name == cur:
-            flags.append("ATUAL")
+            flags.append(t("fl_current"))
         print(f"{name:<28} {', '.join(flags):<40} {e.get('repo', '')}")
     return 0
 
 
 def cmd_search(args, cfg, st):
-    print(f"Procurando em {SITE} (filtros de [online] e [filters])…")
+    print(t("searching", site=SITE))
     found = online_candidates(cfg, st, limit=args.count, verbose=True, max_checks=args.count * 6)
-    print(f"\n{len(found)} aprovado(s).")
+    print("\n" + t("approved", count=len(found)))
     return 0
 
 
@@ -563,34 +801,34 @@ def cmd_enable(args, cfg, st):
     SYSTEMD_DIR.mkdir(parents=True, exist_ok=True)
     exe = str(Path(shutil.which(APP) or sys.argv[0]).resolve())
     (SYSTEMD_DIR / f"{APP}.service").write_text(
-        f"[Unit]\nDescription=Troca o tema do Omarchy\n\n[Service]\nType=oneshot\nExecStart={exe} next --reason timer\n")
+        f"[Unit]\nDescription={t('unit_desc')}\n\n[Service]\nType=oneshot\nExecStart={exe} next --reason timer\n")
     iv = parse_interval(cfg.get("interval", "0"))
     timer = SYSTEMD_DIR / f"{APP}.timer"
     if iv:
         timer.write_text(
-            f"[Unit]\nDescription=Troca o tema do Omarchy a cada {cfg.get('interval')}\n\n"
+            f"[Unit]\nDescription={t('timer_desc', interval=cfg.get('interval'))}\n\n"
             f"[Timer]\nOnActiveSec={iv}s\nOnUnitActiveSec={iv}s\nAccuracySec=1min\n\n[Install]\nWantedBy=timers.target\n")
         subprocess.run(["systemctl", "--user", "daemon-reload"])
         subprocess.run(["systemctl", "--user", "enable", "--now", f"{APP}.timer"], capture_output=True)
         subprocess.run(["systemctl", "--user", "restart", f"{APP}.timer"])
-        print(f"Timer ativo: troca a cada {cfg.get('interval')}.")
+        print(t("timer_on", interval=cfg.get("interval")))
     else:
         subprocess.run(["systemctl", "--user", "disable", "--now", f"{APP}.timer"], capture_output=True)
-        print("interval = 0: timer desligado.")
-    print(f"Troca no boot: {'ligada' if cfg.get('on_boot') else 'desligada'} (on_boot no config).")
+        print(t("timer_off_zero"))
+    print(t("boot_switch", value=t("on") if cfg.get("on_boot") else t("off")))
     return 0
 
 
 def cmd_disable(args, cfg, st):
     subprocess.run(["systemctl", "--user", "disable", "--now", f"{APP}.timer"], capture_output=True)
-    print("Timer desligado. (Para não trocar no boot, ponha on_boot = false.)")
+    print(t("disabled"))
     return 0
 
 
 def cmd_boot(args, cfg, st):
     if not cfg.get("on_boot", True):
         return 0
-    # Espera a rede um pouco caso vá baixar.
+    # Give the network a moment in case a download is coming.
     for _ in range(15):
         if subprocess.run(["ping", "-c1", "-W1", "themes.omarchy.org"], capture_output=True).returncode == 0:
             break
@@ -600,29 +838,31 @@ def cmd_boot(args, cfg, st):
 
 
 def main():
-    p = argparse.ArgumentParser(prog=APP, description="Rodízio automático de temas do Omarchy")
+    global LANG
+    LANG = detect_language()
+    p = argparse.ArgumentParser(prog=APP, description=t("h_desc"))
     sub = p.add_subparsers(dest="cmd", required=True)
-    n = sub.add_parser("next", help="troca agora")
+    n = sub.add_parser("next", help=t("h_next"))
     g = n.add_mutually_exclusive_group()
-    g.add_argument("--local", action="store_true", help="só temas instalados")
-    g.add_argument("--online", action="store_true", help="sempre baixar do site")
+    g.add_argument("--local", action="store_true", help=t("h_local"))
+    g.add_argument("--online", action="store_true", help=t("h_online"))
     n.add_argument("--reason", default="manual", help=argparse.SUPPRESS)
-    for cmd, h in (("pin", "mantém um tema baixado (padrão: o atual)"), ("unpin", "volta a ser temporário")):
+    for cmd, h in (("pin", t("h_pin")), ("unpin", t("h_unpin"))):
         s = sub.add_parser(cmd, help=h)
         s.add_argument("name", nargs="?")
         s.add_argument("--from-notification", action="store_true", help=argparse.SUPPRESS)
-    s = sub.add_parser("status", help="mostra estado")
+    s = sub.add_parser("status", help=t("h_status"))
     s.add_argument("--json", action="store_true")
-    sub.add_parser("list", help="temas baixados (fixos e temporários)")
-    s = sub.add_parser("search", help="mostra temas online que passam nos filtros, sem instalar")
+    sub.add_parser("list", help=t("h_list"))
+    s = sub.add_parser("search", help=t("h_search"))
     s.add_argument("-n", "--count", type=int, default=8)
-    s = sub.add_parser("set", help="aplica um tema específico (ou --repo URL para baixar)")
+    s = sub.add_parser("set", help=t("h_set"))
     s.add_argument("name", nargs="?")
     s.add_argument("--repo")
-    sub.add_parser("enable", help="(re)cria o timer a partir de interval")
-    sub.add_parser("disable", help="desliga o timer")
+    sub.add_parser("enable", help=t("h_enable"))
+    sub.add_parser("disable", help=t("h_disable"))
     sub.add_parser("boot", help=argparse.SUPPRESS)
-    sub.add_parser("config", help="mostra o caminho do config")
+    sub.add_parser("config", help=t("h_config"))
     args = p.parse_args()
 
     cfg = load_config()
@@ -630,7 +870,7 @@ def main():
         print(CONFIG_PATH)
         return 0
     if args.cmd == "set" and not (args.name or args.repo):
-        p.error("set precisa de um nome ou --repo")
+        p.error(t("set_needs"))
 
     if args.cmd in ("status", "list"):
         st = load_state()
@@ -641,7 +881,7 @@ def main():
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            log("outra execução em andamento")
+            log(t("busy"))
             return 1
         st = load_state()
         handler = {

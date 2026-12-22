@@ -15,8 +15,6 @@ theme-rotator config         # config path (~/.config/theme-rotator/config.toml)
 theme-rotator enable         # re-apply the interval after editing the config
 ```
 
-> The command's messages and the comments in the default config are in Portuguese.
-> The bar widget follows Omarchy's language (English and Portuguese included).
 
 | Command | What it does |
 |---|---|
@@ -48,7 +46,7 @@ The `plugin/` folder is an Omarchy shell plugin (`logan.theme-rotator`), linked 
 - **Palette filters** (`[filters]`): read from each theme's `colors.toml`: mode, maximum text
   lightness (avoids harsh white), maximum background lightness, and warm palette.
 - **Temporary themes**: a downloaded theme is removed when the next theme comes in, unless
-  you pin it (`pin`, or the "Manter fixo" button on the notification). Themes you installed
+  you pin it (`pin`, or the "Keep" button on the notification). Themes you installed
   yourself are never removed.
 - **Reuse**: a theme is only skipped while it is among the last `avoid_recent` themes.
   A downloaded theme that was removed can be downloaded again; a pinned one joins the
@@ -59,6 +57,7 @@ The `plugin/` folder is an Omarchy shell plugin (`logan.theme-rotator`), linked 
 `~/.config/theme-rotator/config.toml` is created on first run:
 
 ```toml
+language = "auto"        # "auto" (follows Omarchy), "en" or "pt-BR"
 interval = "3h"          # "45m", "3h", "1d"; "0" turns timed switching off
 on_boot = true           # also switch at every boot
 download_chance = 50     # 0-100: chance of downloading instead of using an installed theme
@@ -84,6 +83,13 @@ max_foreground_lightness = 92       # HSL 0-100; 100 = pure white
 max_background_lightness = 25
 warm = true                         # warm accent and cream-leaning text
 ```
+
+## Language
+
+Everything (command output, notifications, the default config's comments and the bar
+widget) is available in English and Brazilian Portuguese. The command picks, in order:
+the `THEME_ROTATOR_LANG` environment variable, `language` in the config, Omarchy's
+language (Setup > Region > Language), then `LANG`. The widget follows Omarchy's language.
 
 ## Uninstall
 
