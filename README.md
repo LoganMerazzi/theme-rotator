@@ -1,59 +1,96 @@
 # theme-rotator
 
-Troca o tema do Omarchy de tempos em tempos e/ou a cada boot, usando temas instalados
-ou baixando temas de https://themes.omarchy.org filtrados pelo seu gosto.
+**English** · [Português (Brasil)](README.pt-BR.md)
 
-Requer Omarchy e Python 3.11+ (só biblioteca padrão).
+Rotates your Omarchy theme on a timer and/or at every boot, using installed themes
+or downloading themes from https://themes.omarchy.org filtered to your taste.
+
+Requires Omarchy and Python 3.11+ (standard library only).
 
 ```bash
 git clone https://github.com/LoganMerazzi/theme-rotator.git
 cd theme-rotator
-./install.sh                 # comando em ~/.local/bin, hook de boot, timer e widget na barra
-theme-rotator config         # caminho do config (~/.config/theme-rotator/config.toml)
-theme-rotator enable         # reaplica o intervalo depois de editar o config
+./install.sh                 # command in ~/.local/bin, boot hook, timer and bar widget
+theme-rotator config         # config path (~/.config/theme-rotator/config.toml)
+theme-rotator enable         # re-apply the interval after editing the config
 ```
 
-| Comando | O que faz |
+> The command's messages and the comments in the default config are in Portuguese.
+> The bar widget follows Omarchy's language (English and Portuguese included).
+
+| Command | What it does |
 |---|---|
-| `theme-rotator next` | troca agora (`--local` / `--online` forçam a origem) |
-| `theme-rotator pin [tema]` | mantém um tema baixado (padrão: o atual) |
-| `theme-rotator unpin [tema]` | volta a ser temporário |
-| `theme-rotator list` | temas baixados: fixos, temporários, removidos |
-| `theme-rotator search` | mostra temas online que passam nos filtros, sem instalar |
-| `theme-rotator set <tema>` / `set --repo URL` | aplica um tema específico |
-| `theme-rotator status` | tema atual, próxima troca, histórico |
-| `theme-rotator disable` | desliga o timer |
+| `theme-rotator next` | switch now (`--local` / `--online` force the source) |
+| `theme-rotator pin [theme]` | keep a downloaded theme (default: the current one) |
+| `theme-rotator unpin [theme]` | make it temporary again |
+| `theme-rotator list` | downloaded themes: pinned, temporary, removed |
+| `theme-rotator search` | show online themes that pass the filters, without installing |
+| `theme-rotator set <theme>` / `set --repo URL` | apply a specific theme |
+| `theme-rotator status` | current theme, next switch, history (`--json` for scripts) |
+| `theme-rotator disable` | turn the timer off |
 
-## Widget da barra
+## Bar widget
 
-A pasta `plugin/` é um plugin do shell do Omarchy (`logan.theme-rotator`), ligado em
-`~/.config/omarchy/plugins/` pelo `install.sh`.
+The `plugin/` folder is an Omarchy shell plugin (`logan.theme-rotator`), linked into
+`~/.config/omarchy/plugins/` by `install.sh`.
 
-- **Clique esquerdo**: card com o tema atual, a origem (instalado, temporário ou fixado),
-  a próxima troca e os botões **Próximo**, **Baixar novo** e **Fixar/Desafixar**.
-- **Clique direito**: troca de tema na hora.
-- Acompanha trocas feitas por qualquer caminho (timer, boot, seletor de temas, notificação).
-- Segue o idioma do Omarchy (português e inglês incluídos).
+- **Left click**: a card with the current theme, its origin (installed, temporary or pinned),
+  the next switch, and the **Next**, **Download new** and **Pin/Unpin** buttons.
+- **Right click**: switch theme right away.
+- Follows switches made any way (timer, boot, theme switcher, notification button).
 
-## Como funciona
+## How it works
 
-- **Origem**: a cada troca, `download_chance` decide entre um tema instalado e um baixado.
-  Se uma origem não tiver candidatos, usa a outra.
-- **Filtros online** (`[online]`): os mesmos do site: modo, matiz, cor próxima, busca e ordem.
-- **Filtros de paleta** (`[filters]`): lidos do `colors.toml` de cada tema: modo, luminosidade
-  máxima do texto (evita branco forte), do fundo e paleta quente.
-- **Temporários**: um tema baixado é removido quando o próximo tema entra, a menos que
-  você o fixe (`pin`, ou o botão "Manter fixo" da notificação). Temas que você instalou
-  por conta própria nunca são removidos.
-- **Reuso**: um tema só fica de fora enquanto está entre os últimos `avoid_recent`.
-  Um tema baixado e removido pode ser baixado de novo; um fixado entra no rodízio local.
+- **Source**: on each switch, `download_chance` decides between an installed theme and a
+  downloaded one. If one source has no candidates, the other is used.
+- **Online filters** (`[online]`): the same as the website: mode, hue, nearby color, search
+  and sort order.
+- **Palette filters** (`[filters]`): read from each theme's `colors.toml`: mode, maximum text
+  lightness (avoids harsh white), maximum background lightness, and warm palette.
+- **Temporary themes**: a downloaded theme is removed when the next theme comes in, unless
+  you pin it (`pin`, or the "Manter fixo" button on the notification). Themes you installed
+  yourself are never removed.
+- **Reuse**: a theme is only skipped while it is among the last `avoid_recent` themes.
+  A downloaded theme that was removed can be downloaded again; a pinned one joins the
+  local rotation.
 
-## Desinstalar
+## Configuration
+
+`~/.config/theme-rotator/config.toml` is created on first run:
+
+```toml
+interval = "3h"          # "45m", "3h", "1d"; "0" turns timed switching off
+on_boot = true           # also switch at every boot
+download_chance = 50     # 0-100: chance of downloading instead of using an installed theme
+avoid_recent = 5         # don't repeat any of the last N themes
+notify = true
+
+[local]
+pool = ["all"]           # or a list of theme slugs
+exclude = []
+apply_filters = true     # apply [filters] to installed themes too
+
+[online]
+mode = "dark"                       # "dark", "light" or ""
+hues = ["orange", "yellow", "red"]  # blue gray green orange pink purple red teal yellow
+color = ""                          # hex like "#f2b52a", or "current" for the current accent
+query = ""
+sort = "stars"                      # "new", "stars" or "name"
+max_pages = 4
+
+[filters]
+mode = "dark"
+max_foreground_lightness = 92       # HSL 0-100; 100 = pure white
+max_background_lightness = 25
+warm = true                         # warm accent and cream-leaning text
+```
+
+## Uninstall
 
 ```bash
-./uninstall.sh   # remove comando, timer, hook e widget; mantém config, estado e temas fixados
+./uninstall.sh   # removes the command, timer, hook and widget; keeps config, state and pinned themes
 ```
 
-## Licença
+## License
 
 MIT
