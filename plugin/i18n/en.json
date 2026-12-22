@@ -1,0 +1,19 @@
+{
+  "tooltip": "Theme: %1",
+  "tooltip.temporary": "Theme: %1 (temporary)",
+  "current": "Current theme",
+  "origin.installed": "Installed",
+  "origin.temporary": "Downloaded · removed on the next switch",
+  "origin.pinned": "Downloaded · pinned",
+  "schedule.next": "Next switch in %1 · every %2",
+  "schedule.off": "Timed switching is off",
+  "boot.on": "Also switches on every boot",
+  "next": "Next",
+  "download": "Download new",
+  "pin": "Pin",
+  "unpin": "Unpin",
+  "busy": "Switching theme…",
+  "failed": "Could not switch theme",
+  "missing": "theme-rotator not found",
+  "hint": "Right click the icon: next theme"
+}

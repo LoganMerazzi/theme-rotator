@@ -1,0 +1,19 @@
+{
+  "tooltip": "Tema: %1",
+  "tooltip.temporary": "Tema: %1 (temporário)",
+  "current": "Tema atual",
+  "origin.installed": "Instalado",
+  "origin.temporary": "Baixado · será removido na próxima troca",
+  "origin.pinned": "Baixado · fixado",
+  "schedule.next": "Próxima troca em %1 · a cada %2",
+  "schedule.off": "Troca por tempo desligada",
+  "boot.on": "Também troca a cada boot",
+  "next": "Próximo",
+  "download": "Baixar novo",
+  "pin": "Fixar",
+  "unpin": "Desafixar",
+  "busy": "Trocando tema…",
+  "failed": "Não foi possível trocar o tema",
+  "missing": "theme-rotator não encontrado",
+  "hint": "Clique direito no ícone: próximo tema"
+}
