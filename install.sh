@@ -18,7 +18,21 @@ if [[ -e $PLUGIN && ! -L $PLUGIN ]]; then
 fi
 ln -sfn "$DIR/plugin" "$PLUGIN"
 if command -v omarchy >/dev/null; then
-  omarchy bar put logan.theme-rotator --section right >/dev/null 2>&1 || true
+  # The shell only accepts a widget it has discovered, and discovery is asynchronous:
+  # rescan, then retry for a few seconds.
+  omarchy-shell shell rescanPlugins >/dev/null 2>&1 || true
+  placed=0
+  for _ in {1..20}; do
+    if put_error=$(omarchy bar put logan.theme-rotator --section right 2>&1 >/dev/null); then
+      placed=1
+      break
+    fi
+    sleep 0.2
+  done
+  if (( ! placed )); then
+    echo "Warning: could not add the bar widget: $put_error" >&2
+    echo "Add it later with: omarchy plugin enable logan.theme-rotator --section right" >&2
+  fi
 fi
 
 "$DIR/theme-rotator" config >/dev/null   # creates the default config if missing
